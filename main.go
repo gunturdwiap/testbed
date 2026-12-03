@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"database/sql"
-	"log"
 	"log/slog"
+	"os"
+	"time"
 
 	"github.com/gunturdwiap/tempe/internal/model"
 	"github.com/gunturdwiap/tempe/internal/store"
@@ -13,37 +14,62 @@ import (
 
 // TODO smth smth openapi, smth smth bg job, smth smth obvs
 func main() {
-	// TODO real db, migrations
-	db, err := sql.Open("postgres", "postgres://foobar:pa55word@localhost/foobar?sslmode=disable")
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	db, err := openDB("postgres://tempe:pa55word@localhost/tempe?sslmode=disable")
 	if err != nil {
-		log.Fatal(err)
+		logger.Error(err.Error())
+		os.Exit(1)
 	}
 	defer db.Close()
 
 	txer := store.NewTransactor(db)
 	us := store.NewUser(db)
 
-	var user *model.User
-	err = txer.Run(context.Background(), func(ctx context.Context) error {
-		var err error
-		user, err = us.Get(ctx, 1)
-		if err != nil {
-			return err
-		}
-		user, err = us.Get(ctx, 1)
-		if err != nil {
-			return err
-		}
-		user, err = us.Get(ctx, 1)
-		if err != nil {
-			return err
-		}
-
-		return nil
-	})
-	if err != nil {
-		log.Fatal(err)
+	user := &model.User{
+		Name:  "Jon Lee",
+		Email: "jonlee@example.com",
+	}
+	if err = user.Password.Set("foobar"); err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
 	}
 
-	slog.Info("got", slog.Any("user", user))
+	err = txer.Run(context.Background(), func(ctx context.Context) error {
+		if err = us.Insert(ctx, user); err != nil {
+			return err
+		}
+
+		// panic("at the disco")
+
+		return us.Delete(ctx, user.ID)
+	})
+
+	if err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
+	}
+
+	logger.Info("created", slog.Any("user", user))
+
+	if _, err = us.Get(context.Background(), user.ID); err != nil {
+		logger.Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+func openDB(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	err = db.PingContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return db, nil
 }

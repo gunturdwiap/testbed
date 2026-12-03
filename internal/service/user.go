@@ -14,6 +14,5 @@ func NewUser(us *store.UserStore) *UserService {
 }
 
 func (s *UserService) Register() (*model.User, error) {
-	// TODO, insert user, insert permision, create new token, send email (maybe insert to jobs table, then separate worker poll it)
 	return nil, nil
 }

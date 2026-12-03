@@ -42,15 +42,15 @@ func NewTransactor(db *sql.DB) *Transactor {
 
 func (t *Transactor) Run(ctx context.Context, fn func(context.Context) error) (err error) {
 	if ctx == nil {
-		return errors.New("context must not be nil")
+		return errors.New("tx: ctx must not be nil")
 	}
 
 	if fn == nil {
-		return errors.New("transaction function must not be nil")
+		return errors.New("tx: fn must not be nil")
 	}
 
 	if existingTx, ok := txFromContext(ctx); ok && existingTx != nil {
-		return errors.New("nested transaction is not allowed")
+		return errors.New("tx: nested is not allowed")
 	}
 
 	tx, err := t.db.Begin()
@@ -65,18 +65,18 @@ func (t *Transactor) Run(ctx context.Context, fn func(context.Context) error) (e
 		}
 		if err != nil {
 			if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) {
-				err = errors.Join(err, fmt.Errorf("rollback tx: %w", rbErr))
+				err = errors.Join(err, fmt.Errorf("tx: rollback %w", rbErr))
 			}
 		}
 	}()
 
 	ctx = withTx(ctx, tx)
 	if err = fn(ctx); err != nil {
-		return err
+		return fmt.Errorf("tx: %w", err)
 	}
 
 	if err = tx.Commit(); err != nil {
-		return err
+		return fmt.Errorf("tx: %w", err)
 	}
 
 	return nil

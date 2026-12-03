@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/gunturdwiap/tempe/internal/model"
@@ -37,7 +38,6 @@ func (us *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 		&user.Activated,
 		&user.Version,
 	)
-
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
@@ -48,4 +48,100 @@ func (us *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	}
 
 	return &user, nil
+}
+
+func (s *UserStore) Insert(ctx context.Context, user *model.User) error {
+	query := `
+		INSERT INTO users (name, email, password_hash, activated)
+		VALUES ($1, $2 ,$3 , $4)
+		RETURNING id, created_at, version
+	`
+	args := []any{user.Name, user.Email, user.Password.Hash, user.Activated}
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	err := querier(ctx, s.db).QueryRowContext(ctx, query, args...).Scan(
+		&user.ID,
+		&user.CreatedAt,
+		&user.Version,
+	)
+	if err != nil {
+		switch {
+		case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
+		case strings.Contains(err.Error(), `users_email_key`):
+			return model.ErrDuplicateEmail
+		default:
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *UserStore) Update(ctx context.Context, user *model.User) error {
+	query := `
+		UPDATE users
+		SET name = $1, email = $2, password_hash = $3, activated = $4, version = version + 1
+		WHERE id = $5 AND version = $6
+		RETURNING version
+	`
+
+	args := []any{
+		user.Name,
+		user.Email,
+		user.Password.Hash,
+		user.Activated,
+		user.ID,
+		user.Version,
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	err := querier(ctx, s.db).QueryRowContext(ctx, query, args...).Scan(
+		&user.Version,
+	)
+	if err != nil {
+		switch {
+		// case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
+		case strings.Contains(err.Error(), `users_email_key`):
+			return model.ErrDuplicateEmail
+		case errors.Is(err, sql.ErrNoRows):
+			return model.ErrEditConflict
+		default:
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (s *UserStore) Delete(ctx context.Context, id int64) error {
+	if id < 1 {
+		return model.ErrRecordNotFound
+	}
+
+	query := `
+		DELETE
+		FROM users
+		WHERE id = $1
+	`
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	res, err := querier(ctx, s.db).ExecContext(ctx, query, id)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+
+	if rowsAffected == 0 {
+		return model.ErrRecordNotFound
+	}
+
+	return nil
 }
