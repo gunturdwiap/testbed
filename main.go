@@ -25,6 +25,7 @@ func main() {
 	txer := store.NewTransactor(db)
 	us := store.NewUser(db)
 	ts := store.NewToken(db)
+	ps := store.NewPermission(db)
 
 	user := model.User{
 		Name:  "Jon Lee",
@@ -36,13 +37,23 @@ func main() {
 	}
 
 	var token model.Token
+	var permissions model.Permissions
 	err = txer.Run(context.Background(), func(ctx context.Context) error {
 		if err = us.Insert(ctx, &user); err != nil {
 			return err
 		}
 
+		if err = ps.AddForUser(ctx, user.ID, model.PermissionRead, model.PermissionWrite); err != nil {
+			return err
+		}
+
 		token = model.NewToken(user.ID, time.Minute, model.ScopeActivation)
 		if err = ts.Insert(ctx, &token); err != nil {
+			return err
+		}
+
+		permissions, err = ps.GetAllForUser(ctx, user.ID)
+		if err != nil {
 			return err
 		}
 
@@ -60,6 +71,7 @@ func main() {
 
 	logger.Info("created",
 		slog.Any("user", user),
+		slog.Any("permissions", permissions),
 		slog.Any("token", token))
 
 	if _, err = us.Get(context.Background(), user.ID); err != nil {
