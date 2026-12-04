@@ -18,7 +18,7 @@ func NewUser(db *sql.DB) *UserStore {
 	return &UserStore{db: db}
 }
 
-func (us *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
+func (s *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	query := `
 		SELECT id, created_at, name, email, password_hash, activated, version
 		FROM users
@@ -29,7 +29,7 @@ func (us *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	defer cancel()
 
 	var user model.User
-	err := querier(ctx, us.db).QueryRowContext(ctx, query, id).Scan(
+	err := querier(ctx, s.db).QueryRowContext(ctx, query, id).Scan(
 		&user.ID,
 		&user.CreatedAt,
 		&user.Name,

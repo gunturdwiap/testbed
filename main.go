@@ -24,8 +24,9 @@ func main() {
 
 	txer := store.NewTransactor(db)
 	us := store.NewUser(db)
+	ts := store.NewToken(db)
 
-	user := &model.User{
+	user := model.User{
 		Name:  "Jon Lee",
 		Email: "jonlee@example.com",
 	}
@@ -34,12 +35,20 @@ func main() {
 		os.Exit(1)
 	}
 
+	var token model.Token
 	err = txer.Run(context.Background(), func(ctx context.Context) error {
-		if err = us.Insert(ctx, user); err != nil {
+		if err = us.Insert(ctx, &user); err != nil {
 			return err
 		}
 
-		// panic("at the disco")
+		token = model.NewToken(user.ID, time.Minute, model.ScopeActivation)
+		if err = ts.Insert(ctx, &token); err != nil {
+			return err
+		}
+
+		if err = ts.DeleteAllForUser(ctx, model.ScopeActivation, user.ID); err != nil {
+			return err
+		}
 
 		return us.Delete(ctx, user.ID)
 	})
@@ -49,7 +58,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	logger.Info("created", slog.Any("user", user))
+	logger.Info("created",
+		slog.Any("user", user),
+		slog.Any("token", token))
 
 	if _, err = us.Get(context.Background(), user.ID); err != nil {
 		logger.Error(err.Error())
