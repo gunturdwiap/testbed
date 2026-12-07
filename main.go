@@ -7,18 +7,28 @@ import (
 	"os"
 	"time"
 
+	"github.com/gunturdwiap/tempe/internal/jobs"
 	"github.com/gunturdwiap/tempe/internal/model"
+	"github.com/gunturdwiap/tempe/internal/service"
 	"github.com/gunturdwiap/tempe/internal/store"
 	_ "github.com/lib/pq"
 )
 
+const dsn = "postgres://tempe:pa55word@localhost/tempe?sslmode=disable"
+
 // TODO smth smth openapi, smth smth bg job, smth smth obvs
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	db, err := openDB("postgres://tempe:pa55word@localhost/tempe?sslmode=disable")
-	if err != nil {
+	if err := run(logger); err != nil {
 		logger.Error(err.Error())
 		os.Exit(1)
+	}
+}
+
+func run(logger *slog.Logger) error {
+	db, err := openDB(dsn)
+	if err != nil {
+		return err
 	}
 	defer db.Close()
 
@@ -26,58 +36,37 @@ func main() {
 	us := store.NewUser(db)
 	ts := store.NewToken(db)
 	ps := store.NewPermission(db)
+	js := store.NewJob(db)
 
-	user := model.User{
-		Name:  "Jon Lee",
-		Email: "jonlee@example.com",
-	}
-	if err = user.Password.Set("foobar"); err != nil {
-		logger.Error(err.Error())
-		os.Exit(1)
-	}
+	// TODO
+	mailer := noopMailer()
 
-	var token model.Token
-	var permissions model.Permissions
-	err = txer.Run(context.Background(), func(ctx context.Context) error {
-		if err = us.Insert(ctx, &user); err != nil {
-			return err
-		}
+	jobq := jobs.NewQueue(js, logger, 3*time.Second)
+	userService := service.NewUser(txer, logger, jobq, mailer, us, ps, ts)
 
-		if err = ps.AddForUser(ctx, user.ID, model.PermissionRead, model.PermissionWrite); err != nil {
-			return err
-		}
+	jobq.Register(model.SendWelcomeEmail, userService.HandleSendWelcomeEmail)
+	jobq.Start(context.Background())
+	defer jobq.Shutdown()
 
-		token = model.NewToken(user.ID, time.Minute, model.ScopeActivation)
-		if err = ts.Insert(ctx, &token); err != nil {
-			return err
-		}
-
-		permissions, err = ps.GetAllForUser(ctx, user.ID)
-		if err != nil {
-			return err
-		}
-
-		if err = ts.DeleteAllForUser(ctx, model.ScopeActivation, user.ID); err != nil {
-			return err
-		}
-
-		return us.Delete(ctx, user.ID)
-	})
-
+	user, err := userService.Register("Jon", "jon@example.com", "foobar")
 	if err != nil {
-		logger.Error(err.Error())
-		os.Exit(1)
+		return err
 	}
 
+	permissions, err := ps.GetAllForUser(context.Background(), user.ID)
+	if err != nil {
+		return err
+	}
 	logger.Info("created",
 		slog.Any("user", user),
-		slog.Any("permissions", permissions),
-		slog.Any("token", token))
+		slog.Any("permissions", permissions))
 
-	if _, err = us.Get(context.Background(), user.ID); err != nil {
-		logger.Error(err.Error())
-		os.Exit(1)
+	time.Sleep(5 * time.Second)
+	if err := us.Delete(context.Background(), user.ID); err != nil {
+		return err
 	}
+
+	return nil
 }
 
 func openDB(dsn string) (*sql.DB, error) {
@@ -95,4 +84,14 @@ func openDB(dsn string) (*sql.DB, error) {
 	}
 
 	return db, nil
+}
+
+type mailfn func(recipient string, templateFile string, data any) error
+
+func (mf mailfn) Send(recipient string, templateFile string, data any) error {
+	return mf(recipient, templateFile, data)
+}
+
+func noopMailer() mailfn {
+	return func(string, string, any) error { return nil }
 }
