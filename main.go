@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gunturdwiap/tempe/internal/jobs"
+	"github.com/gunturdwiap/tempe/internal/mailer"
 	"github.com/gunturdwiap/tempe/internal/model"
 	"github.com/gunturdwiap/tempe/internal/service"
 	"github.com/gunturdwiap/tempe/internal/store"
@@ -39,7 +40,10 @@ func run(logger *slog.Logger) error {
 	js := store.NewJob(db)
 
 	// TODO
-	mailer := noopMailer()
+	mailer, err := mailer.New("", 0, "", "", "")
+	if err != nil {
+		return err
+	}
 
 	jobq := jobs.NewQueue(js, logger, 3*time.Second)
 	userService := service.NewUser(txer, logger, jobq, mailer, us, ps, ts)
@@ -48,7 +52,7 @@ func run(logger *slog.Logger) error {
 	jobq.Start(context.Background())
 	defer jobq.Shutdown()
 
-	user, err := userService.Register("Jon", "jon@example.com", "foobar")
+	user, err := userService.Register(context.Background(), "Jon", "jon@example.com", "foobar")
 	if err != nil {
 		return err
 	}
@@ -84,14 +88,4 @@ func openDB(dsn string) (*sql.DB, error) {
 	}
 
 	return db, nil
-}
-
-type mailfn func(recipient string, templateFile string, data any) error
-
-func (mf mailfn) Send(recipient string, templateFile string, data any) error {
-	return mf(recipient, templateFile, data)
-}
-
-func noopMailer() mailfn {
-	return func(string, string, any) error { return nil }
 }

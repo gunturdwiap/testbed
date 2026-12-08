@@ -45,7 +45,7 @@ func NewUser(
 	}
 }
 
-func (s *UserService) Register(name, email, password string) (*model.User, error) {
+func (s *UserService) Register(ctx context.Context, name, email, password string) (*model.User, error) {
 	user := model.User{
 		Name:  name,
 		Email: email,
@@ -55,7 +55,7 @@ func (s *UserService) Register(name, email, password string) (*model.User, error
 		return nil, err
 	}
 
-	err := s.txer.Run(context.Background(), func(ctx context.Context) error {
+	err := s.txer.Run(ctx, func(ctx context.Context) error {
 		if err := s.users.Insert(ctx, &user); err != nil {
 			return err
 		}
