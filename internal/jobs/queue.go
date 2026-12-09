@@ -15,6 +15,7 @@ import (
 
 type Handler func(ctx context.Context, payload []byte) error
 
+// TODO: limit?
 type Queue struct {
 	store        *store.JobStore
 	logger       *slog.Logger
@@ -43,7 +44,7 @@ func (q *Queue) Register(typ model.JobType, h Handler) {
 	q.handlers[typ] = h
 }
 
-// Enqueue inserts a job inside an existing tx (or pass *sql.DB if outside a tx).
+// Enqueue inserts a job
 func (q *Queue) Enqueue(ctx context.Context, typ model.JobType, data any) error {
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -104,7 +105,7 @@ func (q *Queue) drainPending(ctx context.Context) {
 		if err != nil {
 			switch {
 			case errors.Is(err, model.ErrRecordNotFound):
-				return // no pending jobs left right now
+				return // no jobs rn
 			default:
 				q.logger.Error("jobs: claim", slog.Any("err", err))
 				return
