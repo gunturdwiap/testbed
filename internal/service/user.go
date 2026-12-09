@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/gunturdwiap/tempe/internal/jobs"
+	"github.com/gunturdwiap/tempe/internal/mailer/templates"
 	"github.com/gunturdwiap/tempe/internal/model"
 	"github.com/gunturdwiap/tempe/internal/store"
 )
 
 type mailer interface {
-	Send(recipient string, templateFile string, data any) error
+	Send(ctx context.Context, recipient string, template templates.Template) error
 }
 
 type UserService struct {
@@ -99,5 +100,8 @@ func (s *UserService) HandleSendWelcomeEmail(ctx context.Context, raw []byte) er
 		return err
 	}
 
-	return s.mailer.Send(user.Email, "user_welcome", token.Plaintext)
+	return s.mailer.Send(ctx, user.Email, templates.UserWelcome{
+		UserID:          user.ID,
+		ActivationToken: token.Plaintext,
+	})
 }
