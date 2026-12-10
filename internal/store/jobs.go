@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/models"
 )
 
 type JobStore struct {
@@ -16,7 +16,7 @@ func NewJob(db *sql.DB) *JobStore {
 	return &JobStore{db: db}
 }
 
-func (s *JobStore) Insert(ctx context.Context, job *model.Job) error {
+func (s *JobStore) Insert(ctx context.Context, job *models.Job) error {
 	query := `
 		INSERT INTO jobs (type, status, payload)
 		VALUES ($1, $2, $3)
@@ -31,7 +31,7 @@ func (s *JobStore) Insert(ctx context.Context, job *model.Job) error {
 
 }
 
-func (s *JobStore) ClaimNext(ctx context.Context) (*model.Job, error) {
+func (s *JobStore) ClaimNext(ctx context.Context) (*models.Job, error) {
 	query := `
 		UPDATE jobs
 		SET status = $1
@@ -44,9 +44,9 @@ func (s *JobStore) ClaimNext(ctx context.Context) (*model.Job, error) {
 		)
 		RETURNING id, type, status, payload, created_at
 	`
-	args := []any{model.StatusRunning, model.StatusPending}
+	args := []any{models.StatusRunning, models.StatusPending}
 
-	var job model.Job
+	var job models.Job
 	err := querier(ctx, s.db).QueryRowContext(ctx, query, args...).Scan(
 		&job.ID,
 		&job.Type,
@@ -57,7 +57,7 @@ func (s *JobStore) ClaimNext(ctx context.Context) (*model.Job, error) {
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			return nil, model.ErrRecordNotFound
+			return nil, models.ErrRecordNotFound
 		default:
 			return nil, err
 		}
@@ -66,7 +66,7 @@ func (s *JobStore) ClaimNext(ctx context.Context) (*model.Job, error) {
 	return &job, nil
 }
 
-func (s *JobStore) UpdateStatus(ctx context.Context, id int64, status model.JobStatus) error {
+func (s *JobStore) UpdateStatus(ctx context.Context, id int64, status models.JobStatus) error {
 	query := `
 		UPDATE jobs
 		SET status = $1

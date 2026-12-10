@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/models"
 	"github.com/lib/pq"
 )
 
@@ -17,7 +17,7 @@ func NewPermission(db *sql.DB) *PermissionStore {
 	return &PermissionStore{db: db}
 }
 
-func (s *PermissionStore) GetAllForUser(ctx context.Context, userID int64) (model.Permissions, error) {
+func (s *PermissionStore) GetAllForUser(ctx context.Context, userID int64) (models.Permissions, error) {
 	query := `
 		SELECT permissions.code
 		FROM permissions
@@ -33,9 +33,9 @@ func (s *PermissionStore) GetAllForUser(ctx context.Context, userID int64) (mode
 		return nil, err
 	}
 
-	var permissions model.Permissions
+	var permissions models.Permissions
 	for rows.Next() {
-		var permission model.Permission
+		var permission models.Permission
 		err = rows.Scan(&permission)
 		if err != nil {
 			return nil, err
@@ -51,7 +51,7 @@ func (s *PermissionStore) GetAllForUser(ctx context.Context, userID int64) (mode
 	return permissions, nil
 }
 
-func (s *PermissionStore) AddForUser(ctx context.Context, userID int64, codes ...model.Permission) error {
+func (s *PermissionStore) AddForUser(ctx context.Context, userID int64, codes ...models.Permission) error {
 	query := `
 		INSERT INTO users_permissions (user_id, permission_id)
 		SELECT $1, permissions.id FROM permissions

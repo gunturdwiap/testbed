@@ -11,7 +11,7 @@ import (
 	"github.com/gunturdwiap/testbed/internal/config"
 	"github.com/gunturdwiap/testbed/internal/jobs"
 	"github.com/gunturdwiap/testbed/internal/mailer"
-	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/models"
 	"github.com/gunturdwiap/testbed/internal/service"
 	"github.com/gunturdwiap/testbed/internal/store"
 	_ "github.com/lib/pq"
@@ -59,7 +59,7 @@ func run(ctx context.Context, logger *slog.Logger, cfg config.Config) error {
 	jobq := jobs.NewQueue(js, logger, cfg.JobPollInterval)
 	userService := service.NewUser(txer, logger, jobq, m, us, ps, ts)
 
-	jobq.Register(model.SendWelcomeEmail, userService.HandleSendWelcomeEmail)
+	jobq.Register(models.SendWelcomeEmail, userService.HandleSendWelcomeEmail)
 	jobq.Start(ctx)
 	defer jobq.Shutdown()
 

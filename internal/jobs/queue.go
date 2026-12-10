@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/models"
 	"github.com/gunturdwiap/testbed/internal/store"
 )
 
@@ -19,7 +19,7 @@ type Handler func(ctx context.Context, payload []byte) error
 type Queue struct {
 	store        *store.JobStore
 	logger       *slog.Logger
-	handlers     map[model.JobType]Handler
+	handlers     map[models.JobType]Handler
 	pollInterval time.Duration
 
 	wg     sync.WaitGroup
@@ -34,27 +34,27 @@ func NewQueue(store *store.JobStore, logger *slog.Logger, pollInterval time.Dura
 	return &Queue{
 		store:        store,
 		logger:       logger,
-		handlers:     make(map[model.JobType]Handler),
+		handlers:     make(map[models.JobType]Handler),
 		pollInterval: pollInterval,
 		stopCh:       make(chan struct{}),
 	}
 }
 
-func (q *Queue) Register(typ model.JobType, h Handler) {
+func (q *Queue) Register(typ models.JobType, h Handler) {
 	q.handlers[typ] = h
 }
 
 // Enqueue inserts a job
-func (q *Queue) Enqueue(ctx context.Context, typ model.JobType, data any) error {
+func (q *Queue) Enqueue(ctx context.Context, typ models.JobType, data any) error {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return fmt.Errorf("jobs: marshal payload: %w", err)
 	}
 
-	job := model.Job{
+	job := models.Job{
 		Type:    typ,
 		Payload: raw,
-		Status:  model.StatusPending,
+		Status:  models.StatusPending,
 	}
 
 	return q.store.Insert(ctx, &job)
@@ -104,7 +104,7 @@ func (q *Queue) drainPending(ctx context.Context) {
 		job, err := q.store.ClaimNext(ctx)
 		if err != nil {
 			switch {
-			case errors.Is(err, model.ErrRecordNotFound):
+			case errors.Is(err, models.ErrRecordNotFound):
 				return // no jobs rn (meirl)
 			default:
 				q.logger.Error("jobs: claim", slog.Any("err", err))
@@ -116,13 +116,13 @@ func (q *Queue) drainPending(ctx context.Context) {
 	}
 }
 
-func (q *Queue) runJob(ctx context.Context, job *model.Job) {
+func (q *Queue) runJob(ctx context.Context, job *models.Job) {
 	handler, ok := q.handlers[job.Type]
 	if !ok {
 		q.logger.Error("jobs: no handler registered",
 			slog.String("type", string(job.Type)),
 			slog.Int64("id", job.ID))
-		_ = q.store.UpdateStatus(ctx, job.ID, model.StatusFailed)
+		_ = q.store.UpdateStatus(ctx, job.ID, models.StatusFailed)
 		return
 	}
 
@@ -133,11 +133,11 @@ func (q *Queue) runJob(ctx context.Context, job *model.Job) {
 				slog.Int64("id", job.ID),
 				slog.Any("err", err))
 
-			_ = q.store.UpdateStatus(context.Background(), job.ID, model.StatusFailed)
+			_ = q.store.UpdateStatus(context.Background(), job.ID, models.StatusFailed)
 			return
 		}
 
-		if err := q.store.UpdateStatus(context.Background(), job.ID, model.StatusCompleted); err != nil {
+		if err := q.store.UpdateStatus(context.Background(), job.ID, models.StatusCompleted); err != nil {
 			q.logger.Error("jobs: mark completed failed",
 				slog.Int64("id", job.ID),
 				slog.Any("err", err))

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/models"
 )
 
 type UserStore struct {
@@ -18,7 +18,7 @@ func NewUser(db *sql.DB) *UserStore {
 	return &UserStore{db: db}
 }
 
-func (s *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
+func (s *UserStore) Get(ctx context.Context, id int64) (*models.User, error) {
 	query := `
 		SELECT id, created_at, name, email, password_hash, activated, version
 		FROM users
@@ -28,7 +28,7 @@ func (s *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
-	var user model.User
+	var user models.User
 	err := querier(ctx, s.db).QueryRowContext(ctx, query, id).Scan(
 		&user.ID,
 		&user.CreatedAt,
@@ -41,7 +41,7 @@ func (s *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
-			return nil, model.ErrRecordNotFound
+			return nil, models.ErrRecordNotFound
 		default:
 			return nil, err
 		}
@@ -50,7 +50,7 @@ func (s *UserStore) Get(ctx context.Context, id int64) (*model.User, error) {
 	return &user, nil
 }
 
-func (s *UserStore) Insert(ctx context.Context, user *model.User) error {
+func (s *UserStore) Insert(ctx context.Context, user *models.User) error {
 	query := `
 		INSERT INTO users (name, email, password_hash, activated)
 		VALUES ($1, $2 ,$3 , $4)
@@ -70,7 +70,7 @@ func (s *UserStore) Insert(ctx context.Context, user *model.User) error {
 		switch {
 		case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
 		case strings.Contains(err.Error(), `users_email_key`):
-			return model.ErrDuplicateEmail
+			return models.ErrDuplicateEmail
 		default:
 			return err
 		}
@@ -79,7 +79,7 @@ func (s *UserStore) Insert(ctx context.Context, user *model.User) error {
 	return nil
 }
 
-func (s *UserStore) Update(ctx context.Context, user *model.User) error {
+func (s *UserStore) Update(ctx context.Context, user *models.User) error {
 	query := `
 		UPDATE users
 		SET name = $1, email = $2, password_hash = $3, activated = $4, version = version + 1
@@ -105,9 +105,9 @@ func (s *UserStore) Update(ctx context.Context, user *model.User) error {
 		switch {
 		// case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
 		case strings.Contains(err.Error(), `users_email_key`):
-			return model.ErrDuplicateEmail
+			return models.ErrDuplicateEmail
 		case errors.Is(err, sql.ErrNoRows):
-			return model.ErrEditConflict
+			return models.ErrEditConflict
 		default:
 			return err
 		}
@@ -118,7 +118,7 @@ func (s *UserStore) Update(ctx context.Context, user *model.User) error {
 
 func (s *UserStore) Delete(ctx context.Context, id int64) error {
 	if id < 1 {
-		return model.ErrRecordNotFound
+		return models.ErrRecordNotFound
 	}
 
 	query := `
@@ -140,7 +140,7 @@ func (s *UserStore) Delete(ctx context.Context, id int64) error {
 	}
 
 	if rowsAffected == 0 {
-		return model.ErrRecordNotFound
+		return models.ErrRecordNotFound
 	}
 
 	return nil
