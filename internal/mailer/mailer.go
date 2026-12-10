@@ -4,9 +4,14 @@ import (
 	"context"
 	"time"
 
-	"github.com/gunturdwiap/testbed/internal/mailer/templates"
 	"github.com/wneessen/go-mail"
 )
+
+type template interface {
+	Subject() (string, error)
+	HTML() (string, error)
+	PlainText() (string, error)
+}
 
 type Mailer struct {
 	client *mail.Client
@@ -34,7 +39,7 @@ func New(host string, port int, username, password, sender string) (*Mailer, err
 	}, nil
 }
 
-func (m *Mailer) Send(ctx context.Context, recipient string, tmpl templates.Template) error {
+func (m *Mailer) Send(ctx context.Context, recipient string, tmpl template) error {
 	subject, err := tmpl.Subject()
 	if err != nil {
 		return err

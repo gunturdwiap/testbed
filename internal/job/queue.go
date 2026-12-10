@@ -1,4 +1,4 @@
-package jobs
+package job
 
 import (
 	"context"
@@ -13,13 +13,22 @@ import (
 	"github.com/gunturdwiap/testbed/internal/store"
 )
 
-type Handler func(ctx context.Context, payload []byte) error
+type Type string
+
+type Handler interface {
+	Type() Type
+	Handle(ctx context.Context, raw []byte) error
+}
+
+type Payload interface {
+	Type() Type
+}
 
 // TODO: limit?
 type Queue struct {
 	store        *store.JobStore
 	logger       *slog.Logger
-	handlers     map[models.JobType]Handler
+	handlers     map[Type]Handler
 	pollInterval time.Duration
 
 	wg     sync.WaitGroup
@@ -34,27 +43,32 @@ func NewQueue(store *store.JobStore, logger *slog.Logger, pollInterval time.Dura
 	return &Queue{
 		store:        store,
 		logger:       logger,
-		handlers:     make(map[models.JobType]Handler),
+		handlers:     make(map[Type]Handler),
 		pollInterval: pollInterval,
 		stopCh:       make(chan struct{}),
 	}
 }
 
-func (q *Queue) Register(typ models.JobType, h Handler) {
-	q.handlers[typ] = h
+func (q *Queue) Register(hs ...Handler) {
+	for _, h := range hs {
+		if h == nil {
+			continue
+		}
+		q.handlers[h.Type()] = h
+	}
 }
 
 // Enqueue inserts a job
-func (q *Queue) Enqueue(ctx context.Context, typ models.JobType, data any) error {
+func (q *Queue) Enqueue(ctx context.Context, data Payload) error {
 	raw, err := json.Marshal(data)
 	if err != nil {
 		return fmt.Errorf("jobs: marshal payload: %w", err)
 	}
 
 	job := models.Job{
-		Type:    typ,
+		Type:    string(data.Type()),
 		Payload: raw,
-		Status:  models.StatusPending,
+		Status:  models.JobStatusPending,
 	}
 
 	return q.store.Insert(ctx, &job)
@@ -117,27 +131,27 @@ func (q *Queue) drainPending(ctx context.Context) {
 }
 
 func (q *Queue) runJob(ctx context.Context, job *models.Job) {
-	handler, ok := q.handlers[job.Type]
+	handler, ok := q.handlers[Type(job.Type)]
 	if !ok {
 		q.logger.Error("jobs: no handler registered",
-			slog.String("type", string(job.Type)),
+			slog.String("type", job.Type),
 			slog.Int64("id", job.ID))
-		_ = q.store.UpdateStatus(ctx, job.ID, models.StatusFailed)
+		_ = q.store.UpdateStatus(ctx, job.ID, models.JobStatusFailed)
 		return
 	}
 
 	q.wg.Go(func() {
-		if err := handler(ctx, job.Payload); err != nil {
+		if err := handler.Handle(ctx, job.Payload); err != nil {
 			q.logger.Error("jobs: failed",
-				slog.String("type", string(job.Type)),
+				slog.String("type", job.Type),
 				slog.Int64("id", job.ID),
 				slog.Any("err", err))
 
-			_ = q.store.UpdateStatus(context.Background(), job.ID, models.StatusFailed)
+			_ = q.store.UpdateStatus(context.Background(), job.ID, models.JobStatusFailed)
 			return
 		}
 
-		if err := q.store.UpdateStatus(context.Background(), job.ID, models.StatusCompleted); err != nil {
+		if err := q.store.UpdateStatus(context.Background(), job.ID, models.JobStatusCompleted); err != nil {
 			q.logger.Error("jobs: mark completed failed",
 				slog.Int64("id", job.ID),
 				slog.Any("err", err))

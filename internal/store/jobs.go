@@ -44,7 +44,7 @@ func (s *JobStore) ClaimNext(ctx context.Context) (*models.Job, error) {
 		)
 		RETURNING id, type, status, payload, created_at
 	`
-	args := []any{models.StatusRunning, models.StatusPending}
+	args := []any{models.JobStatusRunning, models.JobStatusPending}
 
 	var job models.Job
 	err := querier(ctx, s.db).QueryRowContext(ctx, query, args...).Scan(

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/gunturdwiap/testbed/internal/config"
-	"github.com/gunturdwiap/testbed/internal/jobs"
+	"github.com/gunturdwiap/testbed/internal/job"
+	"github.com/gunturdwiap/testbed/internal/job/jobs"
 	"github.com/gunturdwiap/testbed/internal/mailer"
-	"github.com/gunturdwiap/testbed/internal/models"
 	"github.com/gunturdwiap/testbed/internal/service"
 	"github.com/gunturdwiap/testbed/internal/store"
 	_ "github.com/lib/pq"
@@ -56,12 +56,14 @@ func run(ctx context.Context, logger *slog.Logger, cfg config.Config) error {
 		return err
 	}
 
-	jobq := jobs.NewQueue(js, logger, cfg.JobPollInterval)
-	userService := service.NewUser(txer, logger, jobq, m, us, ps, ts)
-
-	jobq.Register(models.SendWelcomeEmail, userService.HandleSendWelcomeEmail)
+	jobq := job.NewQueue(js, logger, cfg.JobPollInterval)
+	jobq.Register(
+		jobs.NewSendWelcomeEmailHandler(us, ts, m),
+	)
 	jobq.Start(ctx)
 	defer jobq.Shutdown()
+
+	userService := service.NewUser(txer, logger, jobq, us, ps)
 
 	user, err := userService.Register(ctx, "Jon", "jon@example.com", "foobar")
 	if err != nil {
