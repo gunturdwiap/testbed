@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/gunturdwiap/tempe/internal/model"
+	"github.com/gunturdwiap/testbed/internal/model"
 )
 
 type JobStore struct {

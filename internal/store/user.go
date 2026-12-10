@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/model"
+	"github.com/gunturdwiap/testbed/internal/model"
 )
 
 type UserStore struct {

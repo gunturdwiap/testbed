@@ -8,12 +8,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/config"
-	"github.com/gunturdwiap/tempe/internal/jobs"
-	"github.com/gunturdwiap/tempe/internal/mailer"
-	"github.com/gunturdwiap/tempe/internal/model"
-	"github.com/gunturdwiap/tempe/internal/service"
-	"github.com/gunturdwiap/tempe/internal/store"
+	"github.com/gunturdwiap/testbed/internal/config"
+	"github.com/gunturdwiap/testbed/internal/jobs"
+	"github.com/gunturdwiap/testbed/internal/mailer"
+	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/service"
+	"github.com/gunturdwiap/testbed/internal/store"
 	_ "github.com/lib/pq"
 )
 

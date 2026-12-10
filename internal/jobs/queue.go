@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/model"
-	"github.com/gunturdwiap/tempe/internal/store"
+	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/store"
 )
 
 type Handler func(ctx context.Context, payload []byte) error
@@ -105,7 +105,7 @@ func (q *Queue) drainPending(ctx context.Context) {
 		if err != nil {
 			switch {
 			case errors.Is(err, model.ErrRecordNotFound):
-				return // no jobs rn
+				return // no jobs rn (meirl)
 			default:
 				q.logger.Error("jobs: claim", slog.Any("err", err))
 				return

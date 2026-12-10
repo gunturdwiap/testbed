@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/model"
+	"github.com/gunturdwiap/testbed/internal/model"
 	"github.com/lib/pq"
 )
 

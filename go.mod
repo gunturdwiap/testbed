@@ -1,4 +1,4 @@
-module github.com/gunturdwiap/tempe
+module github.com/gunturdwiap/testbed
 
 go 1.27.3
 

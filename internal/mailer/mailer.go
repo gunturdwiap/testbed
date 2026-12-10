@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/mailer/templates"
+	"github.com/gunturdwiap/testbed/internal/mailer/templates"
 	"github.com/wneessen/go-mail"
 )
 

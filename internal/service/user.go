@@ -6,10 +6,10 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/gunturdwiap/tempe/internal/jobs"
-	"github.com/gunturdwiap/tempe/internal/mailer/templates"
-	"github.com/gunturdwiap/tempe/internal/model"
-	"github.com/gunturdwiap/tempe/internal/store"
+	"github.com/gunturdwiap/testbed/internal/jobs"
+	"github.com/gunturdwiap/testbed/internal/mailer/templates"
+	"github.com/gunturdwiap/testbed/internal/model"
+	"github.com/gunturdwiap/testbed/internal/store"
 )
 
 type mailer interface {
