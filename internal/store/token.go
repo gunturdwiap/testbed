@@ -9,7 +9,7 @@ import (
 )
 
 type TokenStore struct {
-	db *sql.DB
+	db DBTX
 }
 
 func NewToken(db *sql.DB) *TokenStore {

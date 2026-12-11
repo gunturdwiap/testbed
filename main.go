@@ -33,7 +33,7 @@ func main() {
 }
 
 func run(ctx context.Context, logger *slog.Logger, cfg config.Config) error {
-	db, err := openDB(cfg.DB.DSN)
+	db, err := openDB(cfg)
 	if err != nil {
 		return err
 	}
@@ -86,11 +86,15 @@ func run(ctx context.Context, logger *slog.Logger, cfg config.Config) error {
 	return nil
 }
 
-func openDB(dsn string) (*sql.DB, error) {
-	db, err := sql.Open("postgres", dsn)
+func openDB(cfg config.Config) (*sql.DB, error) {
+	db, err := sql.Open("postgres", cfg.DB.DSN)
 	if err != nil {
 		return nil, err
 	}
+
+	db.SetMaxOpenConns(cfg.DB.MaxOpen)
+	db.SetMaxIdleConns(cfg.DB.MaxIdle)
+	db.SetConnMaxIdleTime(cfg.DB.MaxIdleTime)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

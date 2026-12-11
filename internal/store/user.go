@@ -68,7 +68,6 @@ func (s *UserStore) Insert(ctx context.Context, user *models.User) error {
 	)
 	if err != nil {
 		switch {
-		case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
 		case strings.Contains(err.Error(), `users_email_key`):
 			return models.ErrDuplicateEmail
 		default:
@@ -103,7 +102,6 @@ func (s *UserStore) Update(ctx context.Context, user *models.User) error {
 	)
 	if err != nil {
 		switch {
-		// case err.Error() == `pq: duplicate key value violates unique constraint "users_email_key"`:
 		case strings.Contains(err.Error(), `users_email_key`):
 			return models.ErrDuplicateEmail
 		case errors.Is(err, sql.ErrNoRows):

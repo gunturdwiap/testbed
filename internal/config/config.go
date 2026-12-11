@@ -12,7 +12,10 @@ import (
 
 type Config struct {
 	DB struct {
-		DSN string
+		DSN         string
+		MaxOpen     int
+		MaxIdle     int
+		MaxIdleTime time.Duration
 	}
 	SMTP struct {
 		Host     string
@@ -34,6 +37,21 @@ func Load() (Config, error) {
 
 	// DB
 	cfg.DB.DSN = envStr("DB_DSN", "")
+	maxOpen, err := envInt("DB_MAX_OPEN", 20)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	cfg.DB.MaxOpen = maxOpen
+	maxIdle, err := envInt("DB_MAX_IDLE", 20)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	cfg.DB.MaxIdle = maxIdle
+	maxIdleTime, err := envDuration("DB_MAX_IDLE_TIME", 15*time.Minute)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	cfg.DB.MaxIdleTime = maxIdleTime
 
 	// SMTP
 	cfg.SMTP.Host = envStr("SMTP_HOST", "localhost")
@@ -74,6 +92,18 @@ func Load() (Config, error) {
 func (c Config) Validate() error {
 	var errs []error
 
+	if c.DB.DSN == "" {
+		errs = append(errs, errors.New("DB_DSN is required"))
+	}
+	if c.DB.MaxOpen < 0 {
+		errs = append(errs, errors.New("DB_MAX_OPEN is required"))
+	}
+	if c.DB.MaxIdle < 0 {
+		errs = append(errs, errors.New("DB_MAX_IDLE is required"))
+	}
+	if c.DB.MaxIdleTime < 0 {
+		errs = append(errs, errors.New("DB_MAX_IDLE is required"))
+	}
 	if c.DB.DSN == "" {
 		errs = append(errs, errors.New("DB_DSN is required"))
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 type JobStore struct {
-	db *sql.DB
+	db DBTX
 }
 
 func NewJob(db *sql.DB) *JobStore {
@@ -72,7 +72,7 @@ func (s *JobStore) UpdateStatus(ctx context.Context, id int64, status models.Job
 		SET status = $1
 		WHERE id = $2
 	`
-	args := []any{id, status}
+	args := []any{status, id}
 
 	_, err := querier(ctx, s.db).ExecContext(ctx, query, args...)
 	return err

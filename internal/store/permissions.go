@@ -10,7 +10,7 @@ import (
 )
 
 type PermissionStore struct {
-	db *sql.DB
+	db DBTX
 }
 
 func NewPermission(db *sql.DB) *PermissionStore {
@@ -32,6 +32,7 @@ func (s *PermissionStore) GetAllForUser(ctx context.Context, userID int64) (mode
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
 	var permissions models.Permissions
 	for rows.Next() {
