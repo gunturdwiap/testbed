@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime/debug"
 	"sync"
 	"time"
 
@@ -134,27 +135,50 @@ func (q *Queue) runJob(ctx context.Context, job *models.Job) {
 	handler, ok := q.handlers[Type(job.Type)]
 	if !ok {
 		q.logger.Error("jobs: no handler registered",
-			slog.String("type", job.Type),
-			slog.Int64("id", job.ID))
-		_ = q.store.UpdateStatus(ctx, job.ID, models.JobStatusFailed)
+			slog.Int64("id", job.ID),
+			slog.String("type", job.Type))
+
+		q.updateStatus(context.WithoutCancel(ctx), job, models.JobStatusFailed)
 		return
 	}
 
 	q.wg.Go(func() {
+		defer func() {
+			if r := recover(); r != nil {
+				q.logger.Error("jobs: panic",
+					slog.Int64("id", job.ID),
+					slog.String("type", job.Type),
+					slog.Any("panic", r),
+					slog.String("stack", string(debug.Stack())))
+
+				q.updateStatus(context.Background(), job, models.JobStatusFailed)
+			}
+		}()
+
 		if err := handler.Handle(ctx, job.Payload); err != nil {
 			q.logger.Error("jobs: failed",
-				slog.String("type", job.Type),
 				slog.Int64("id", job.ID),
+				slog.String("type", job.Type),
 				slog.Any("err", err))
 
-			_ = q.store.UpdateStatus(context.Background(), job.ID, models.JobStatusFailed)
+			q.updateStatus(context.Background(), job, models.JobStatusFailed)
 			return
 		}
 
-		if err := q.store.UpdateStatus(context.Background(), job.ID, models.JobStatusCompleted); err != nil {
-			q.logger.Error("jobs: mark completed failed",
-				slog.Int64("id", job.ID),
-				slog.Any("err", err))
-		}
+		q.updateStatus(context.Background(), job, models.JobStatusCompleted)
+
+		q.logger.Debug("jobs: completed",
+			slog.Int64("id", job.ID),
+			slog.String("type", job.Type))
 	})
+}
+
+func (q *Queue) updateStatus(ctx context.Context, job *models.Job, status models.JobStatus) {
+	if err := q.store.UpdateStatus(ctx, job.ID, status); err != nil {
+		q.logger.Error("jobs: update status failed",
+			slog.Int64("id", job.ID),
+			slog.String("type", job.Type),
+			slog.Any("status", status),
+			slog.Any("err", err))
+	}
 }

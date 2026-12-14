@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -36,7 +38,14 @@ func Load() (Config, error) {
 	var errs []error
 
 	// DB
-	cfg.DB.DSN = envStr("DB_DSN", "")
+	dbName := envStr("DB_DATABASE", "")
+	dbUser := envStr("DB_USERNAME", "")
+	dbPass := envStr("DB_PASSWORD", "")
+	dbHost := envStr("DB_HOST", "localhost")
+	dbPort := envStr("DB_PORT", "5432")
+	dbSSLMode := envStr("DB_SSLMODE", "disable")
+
+	cfg.DB.DSN = buildPostgresDSN(dbUser, dbPass, dbHost, dbPort, dbName, dbSSLMode)
 	maxOpen, err := envInt("DB_MAX_OPEN", 20)
 	if err != nil {
 		errs = append(errs, err)
@@ -167,4 +176,39 @@ func envLogLevel(key string, def slog.Level) (slog.Level, error) {
 		return 0, fmt.Errorf("%s: invalid log level %q: %w", key, v, err)
 	}
 	return lvl, nil
+}
+
+func buildPostgresDSN(user, password, host, port, dbName, sslMode string) string {
+	if dbName == "" && user == "" && password == "" {
+		return ""
+	}
+
+	netHostPort := func(host, port string) string {
+		if port == "" {
+			return host
+		}
+		return net.JoinHostPort(host, port)
+	}
+
+	u := &url.URL{
+		Scheme: "postgres",
+		Host:   netHostPort(host, port),
+		Path:   dbName,
+	}
+
+	if user != "" || password != "" {
+		if password != "" {
+			u.User = url.UserPassword(user, password)
+		} else {
+			u.User = url.User(user)
+		}
+	}
+
+	if sslMode != "" {
+		q := u.Query()
+		q.Set("sslmode", sslMode)
+		u.RawQuery = q.Encode()
+	}
+
+	return u.String()
 }
