@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/gunturdwiap/testbed/internal/auth"
 	"github.com/gunturdwiap/testbed/internal/job"
 	"github.com/gunturdwiap/testbed/internal/job/jobs"
 	"github.com/gunturdwiap/testbed/internal/models"
@@ -35,16 +36,19 @@ func NewUser(
 }
 
 func (s *UserService) Register(ctx context.Context, name, email, password string) (*models.User, error) {
-	user := models.User{
-		Name:  name,
-		Email: email,
-	}
-	if err := user.Password.Set(password); err != nil {
+	passwordHash, err := auth.HashPassword(password)
+	if err != nil {
 		s.logger.Error(err.Error())
 		return nil, err
 	}
 
-	err := s.txer.Run(ctx, func(ctx context.Context) error {
+	user := models.User{
+		Name:         name,
+		Email:        email,
+		PasswordHash: passwordHash,
+	}
+
+	err = s.txer.Run(ctx, func(ctx context.Context) error {
 		if err := s.users.Insert(ctx, &user); err != nil {
 			return err
 		}

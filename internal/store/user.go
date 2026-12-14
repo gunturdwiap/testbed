@@ -34,7 +34,7 @@ func (s *UserStore) Get(ctx context.Context, id int64) (*models.User, error) {
 		&user.CreatedAt,
 		&user.Name,
 		&user.Email,
-		&user.Password.Hash,
+		&user.PasswordHash,
 		&user.Activated,
 		&user.Version,
 	)
@@ -56,7 +56,7 @@ func (s *UserStore) Insert(ctx context.Context, user *models.User) error {
 		VALUES ($1, $2 ,$3 , $4)
 		RETURNING id, created_at, version
 	`
-	args := []any{user.Name, user.Email, user.Password.Hash, user.Activated}
+	args := []any{user.Name, user.Email, user.PasswordHash, user.Activated}
 
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -89,7 +89,7 @@ func (s *UserStore) Update(ctx context.Context, user *models.User) error {
 	args := []any{
 		user.Name,
 		user.Email,
-		user.Password.Hash,
+		user.PasswordHash,
 		user.Activated,
 		user.ID,
 		user.Version,

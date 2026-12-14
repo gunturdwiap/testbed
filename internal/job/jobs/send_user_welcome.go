@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"time"
 
+	"github.com/gunturdwiap/testbed/internal/auth"
 	"github.com/gunturdwiap/testbed/internal/job"
 	"github.com/gunturdwiap/testbed/internal/mailer"
 	"github.com/gunturdwiap/testbed/internal/mailer/templates"
@@ -54,13 +55,13 @@ func (s *SendWelcomeEmailHandler) Handle(ctx context.Context, raw []byte) error 
 		return nil
 	}
 
-	token := models.NewToken(user.ID, 24*time.Hour, models.ScopeActivation)
+	token, plaintext := auth.NewToken(user.ID, 24*time.Hour, models.ScopeActivation)
 	if err := s.tokens.Insert(ctx, &token); err != nil {
 		return err
 	}
 
 	return s.mailer.Send(ctx, user.Email, templates.UserWelcome{
 		UserID:          user.ID,
-		ActivationToken: token.Plaintext,
+		ActivationToken: plaintext,
 	})
 }
