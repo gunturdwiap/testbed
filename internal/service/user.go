@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/gunturdwiap/testbed/internal/auth"
@@ -16,6 +17,7 @@ type UserService struct {
 	logger      *slog.Logger
 	jobq        *job.Queue
 	users       *store.UserStore
+	tokens      *store.TokenStore
 	permissions *store.PermissionStore
 }
 
@@ -24,6 +26,7 @@ func NewUser(
 	logger *slog.Logger,
 	jobq *job.Queue,
 	users *store.UserStore,
+	tokens *store.TokenStore,
 	permissions *store.PermissionStore,
 ) *UserService {
 	return &UserService{
@@ -31,6 +34,7 @@ func NewUser(
 		logger:      logger,
 		jobq:        jobq,
 		users:       users,
+		tokens:      tokens,
 		permissions: permissions,
 	}
 }
@@ -39,7 +43,7 @@ func (s *UserService) Register(ctx context.Context, name, email, password string
 	passwordHash, err := auth.HashPassword(password)
 	if err != nil {
 		s.logger.Error(err.Error())
-		return nil, err
+		return nil, fmt.Errorf("register user: %w", err)
 	}
 
 	user := models.User{
@@ -67,8 +71,56 @@ func (s *UserService) Register(ctx context.Context, name, email, password string
 	})
 
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("register user: %w", err)
 	}
 
 	return &user, nil
+}
+
+func (s *UserService) Activate(ctx context.Context, token string) error {
+	err := s.txer.Run(ctx, func(ctx context.Context) error {
+		user, err := s.users.GetForToken(ctx, models.ScopeActivation, token)
+		if err != nil {
+			return err
+		}
+
+		user.Activated = true
+		if err := s.users.Update(ctx, user); err != nil {
+			return err
+		}
+
+		return s.tokens.DeleteAllForUser(ctx, models.ScopeActivation, user.ID)
+	})
+	if err != nil {
+		return fmt.Errorf("activate user: %w", err)
+	}
+
+	return nil
+}
+
+func (s *UserService) UpdatePassword(ctx context.Context, token, newPassword string) error {
+	passwordHash, err := auth.HashPassword(newPassword)
+	if err != nil {
+		s.logger.Error(err.Error())
+		return fmt.Errorf("update password: %w", err)
+	}
+
+	err = s.txer.Run(ctx, func(ctx context.Context) error {
+		user, err := s.users.GetForToken(ctx, models.ScopePasswordReset, token)
+		if err != nil {
+			return err
+		}
+
+		user.PasswordHash = passwordHash
+		if err := s.users.Update(ctx, user); err != nil {
+			return err
+		}
+
+		return s.tokens.DeleteAllForUser(ctx, models.ScopePasswordReset, user.ID)
+	})
+	if err != nil {
+		return fmt.Errorf("update password: %w", err)
+	}
+
+	return nil
 }
