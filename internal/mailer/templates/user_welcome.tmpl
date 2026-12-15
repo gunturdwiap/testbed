@@ -1,12 +1,12 @@
-{{define "subject"}}Welcome — activate your account{{end}}
+{{define "subject"}}Welcome, activate your account{{end}}
 
-{{define "plainBody"}}Welcome!
+{{define "plainBody"}}
+Welcome! {{.Username }}
 
-Your User ID: {{.UserID}}
 Activate your account with this token: {{.ActivationToken}}
 {{end}}
 
-{{define "htmlBody"}}<p>Welcome!</p>
-<p><strong>User ID:</strong> {{.UserID}}</p>
+{{define "htmlBody"}}
+<p>Welcome! {{.Username }}</p>
 <p><strong>Activation Token:</strong> <code>{{.ActivationToken}}</code></p>
 {{end}}

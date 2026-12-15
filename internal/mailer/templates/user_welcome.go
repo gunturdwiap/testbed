@@ -13,7 +13,7 @@ var (
 )
 
 type UserWelcome struct {
-	UserID          int64
+	Username        string
 	ActivationToken string
 }
 

@@ -8,7 +8,7 @@ import (
 	"github.com/gunturdwiap/testbed/internal/models"
 )
 
-func hashToken(plaintext string) []byte {
+func HashToken(plaintext string) []byte {
 	hash := sha256.Sum256([]byte(plaintext))
 	return hash[:]
 }
@@ -17,7 +17,7 @@ func NewToken(userID int64, ttl time.Duration, scope models.TokenScope) (models.
 	plaintext := rand.Text()
 
 	return models.Token{
-		Hash:   hashToken(plaintext),
+		Hash:   HashToken(plaintext),
 		UserID: userID,
 		Expiry: time.Now().Add(ttl),
 		Scope:  scope,

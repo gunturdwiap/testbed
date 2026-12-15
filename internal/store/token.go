@@ -42,3 +42,16 @@ func (s *TokenStore) DeleteAllForUser(ctx context.Context, scope models.TokenSco
 	_, err := querier(ctx, s.db).ExecContext(ctx, query, scope, userID)
 	return err
 }
+
+func (s *TokenStore) DeleteByHash(ctx context.Context, scope models.TokenScope, hash []byte) error {
+	query := `
+		DELETE FROM tokens
+		WHERE scope = $1 AND user_id = $2
+	`
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+
+	_, err := querier(ctx, s.db).ExecContext(ctx, query, scope, hash)
+	return err
+}

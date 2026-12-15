@@ -59,11 +59,12 @@ func run(ctx context.Context, logger *slog.Logger, cfg config.Config) error {
 	jobq := job.NewQueue(js, logger, cfg.JobPollInterval)
 	jobq.Register(
 		jobs.NewSendWelcomeEmailHandler(us, ts, m),
+		jobs.NewSendPasswordResetHandler(us, ts, m),
 	)
 	jobq.Start(ctx)
 	defer jobq.Shutdown()
 
-	userService := service.NewUser(txer, logger, jobq, us, ps)
+	userService := service.NewUser(txer, logger, jobq, us, ts, ps)
 
 	user, err := userService.Register(ctx, "Jon", "jon@example.com", "foobar")
 	if err != nil {

@@ -61,7 +61,7 @@ func (s *SendWelcomeEmailHandler) Handle(ctx context.Context, raw []byte) error 
 	}
 
 	return s.mailer.Send(ctx, user.Email, templates.UserWelcome{
-		UserID:          user.ID,
+		Username:        user.Name,
 		ActivationToken: plaintext,
 	})
 }
